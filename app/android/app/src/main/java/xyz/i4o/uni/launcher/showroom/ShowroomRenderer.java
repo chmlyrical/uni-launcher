@@ -207,15 +207,30 @@ final class ShowroomRenderer implements Choreographer.FrameCallback {
     }
 
     void setOverview(boolean enabled) {
+        setOverview(enabled, false);
+    }
+
+    void setOverview(boolean enabled, boolean immediate) {
         post(() -> {
             overview = enabled;
             dragging = false;
             lightHoldRemaining = 0f;
             focusedGroup = CarMesh.GROUP_BODY;
-            if (enabled) {
-                setCameraTarget(3.14159f, 1.43f, 0.92f, 0.75f, 0f);
+            float ty = enabled ? 3.14159f : DEFAULT_YAW;
+            float tp = enabled ? 1.43f : DEFAULT_PITCH;
+            float tz = enabled ? 0.92f : DEFAULT_ZOOM;
+            float px = enabled ? 0.75f : DEFAULT_PAN_X;
+            float py = enabled ? 0f : DEFAULT_PAN_Y;
+            if (immediate) {
+                yaw = targetYaw = ty;
+                pitch = targetPitch = tp;
+                zoom = targetZoom = tz;
+                panX = targetPanX = px;
+                panY = targetPanY = py;
+                yawVelocity = 0f;
+                cameraAnimating = false;
             } else {
-                setCameraTarget(DEFAULT_YAW, DEFAULT_PITCH, DEFAULT_ZOOM, DEFAULT_PAN_X, DEFAULT_PAN_Y);
+                setCameraTarget(ty, tp, tz, px, py);
             }
             schedule();
         });

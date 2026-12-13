@@ -29,7 +29,6 @@ import 'native_slice_builder.dart';
 import 'scene_background.dart';
 import 'tap_feedback.dart';
 import 'car_showroom_page.dart';
-import 'bottom_dock.dart' show showVehiclePanel;
 
 part 'desktop_drag.dart';
 
@@ -84,11 +83,7 @@ class _HeaderState extends State<Header> {
                     child: ShowroomClusterBar(
                         controller: c,
                         onEnergyTap: () {
-                          if (c.page == LauncherController.showroomPage && !c.settings) {
-                            c.showroomInfoMode.value = true;
-                          } else {
-                            showVehiclePanel(context, c);
-                          }
+                          c.showroomInfoMode.value = !c.showroomInfoMode.value;
                         }),
                   ),
                 ),

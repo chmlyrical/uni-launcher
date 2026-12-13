@@ -98,7 +98,11 @@ public final class ShowroomHost {
                         if (renderer != null) renderer.resetView();
                         break;
                     case "overview":
-                        if (renderer != null) renderer.setOverview(Boolean.TRUE.equals(call.argument("enabled")));
+                        if (renderer != null) {
+                            renderer.setOverview(
+                                    Boolean.TRUE.equals(call.argument("enabled")),
+                                    Boolean.TRUE.equals(call.argument("immediate")));
+                        }
                         break;
                     case "zoom":
                         if (renderer != null) {

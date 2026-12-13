@@ -167,6 +167,17 @@ void main() {
       matching: find.text('2.42')), findsOneWidget);
     expect(t.widget<Text>(find.byKey(const ValueKey('showroom-overview-主驾通风'))).data, '2 档');
     expect(find.text('车辆信息'), findsWidgets);
+    // 再次点击左上角里程可关闭
+    await t.tap(find.byKey(const ValueKey('showroom-energy-button')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 800));
+    expect(c.showroomInfoMode.value, isFalse);
+    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsNothing);
+    // 再次打开后，点击右侧关闭按钮也可关闭
+    await t.tap(find.byKey(const ValueKey('showroom-energy-button')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(c.showroomInfoMode.value, isTrue);
     await t.tap(find.byTooltip('关闭车辆信息'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 800));
@@ -174,17 +185,29 @@ void main() {
     expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsNothing);
   });
 
-  testWidgets('energy on card pages retains the vehicle sheet', (t) async {
+  testWidgets('energy on card pages opens unified vehicle overview without 3D switch', (t) async {
     final (c, _) = await boot(t);
-    await t.tap(find.byKey(const ValueKey('showroom-to-cards')));
+    await c.switchPage(0);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('showroom-energy-button')));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsNothing);
-    expect(find.byTooltip('关闭车辆信息'), findsOneWidget);
+    expect(find.byKey(const ValueKey('vehicle-info-overlay')), findsOneWidget);
+    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vehicle-interior-background')), findsNothing);
+    expect(c.showroomInfoMode.value, isTrue);
+    // 再次点击左上角里程关闭
+    await t.tap(find.byKey(const ValueKey('showroom-energy-button')));
+    await t.pumpAndSettle();
     expect(c.showroomInfoMode.value, isFalse);
+    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsNothing);
+    // 再次打开并用右侧“×”关闭
+    await t.tap(find.byKey(const ValueKey('showroom-energy-button')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsOneWidget);
     await t.tap(find.byTooltip('关闭车辆信息'));
     await t.pumpAndSettle();
+    expect(c.showroomInfoMode.value, isFalse);
+    expect(find.byKey(const ValueKey('showroom-vehicle-overview')), findsNothing);
   });
 
   testWidgets('overview labels demo data and does not invent live readings', (t) async {
@@ -255,8 +278,10 @@ void main() {
     await t.tap(find.byKey(const ValueKey('showroom-config-close')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('showroom-config-sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('showroom-to-cards')), findsNothing);
+    expect(find.byKey(const ValueKey('showroom-hold-trunk')), findsNothing);
 
-    await t.tap(find.byKey(const ValueKey('showroom-to-cards')));
+    await c.switchPage(0);
     await t.pumpAndSettle();
     expect(c.page, 0);
     expect(g.pages.last, 0);
@@ -282,46 +307,12 @@ void main() {
     expect(c.page, 0);
   });
 
-  testWidgets('demo mode shows door test controls and hold-to-open trunk works',
-      (t) async {
+  testWidgets('showroom omits door debug bar even in demo mode', (t) async {
     await boot(t);
-    // 演示模式下门控模拟条默认可见
-    expect(find.byKey(const ValueKey('showroom-door-debug')), findsOneWidget);
-    expect(find.byKey(const ValueKey('showroom-door-alert')), findsNothing);
-
-    // 功能 1：点按模拟车门开关
-    await t.tap(find.byKey(const ValueKey('showroom-door-左前')));
-    await t.pumpAndSettle();
-    expect(find.text('未关：左前门'), findsOneWidget);
-
-    // 模拟灯光控制仍可操作，但顶部不再显示灯光状态图标。
-    await t.tap(find.byKey(const ValueKey('showroom-door-近光')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('showroom-lights-low-on')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('showroom-door-远光')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('showroom-lights-high-on')), findsNothing);
-
-    // 功能 2：长按 700ms 后备箱按钮打开尾门
-    final trunkFinder = find.byKey(const ValueKey('showroom-hold-trunk'));
-    expect(trunkFinder, findsOneWidget);
-    final gesture = await t.startGesture(t.getCenter(trunkFinder));
-    for (int i = 0; i < 10; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
-    await gesture.up();
-    await t.pumpAndSettle();
-    expect(find.text('未关：左前门 · 尾门'), findsOneWidget);
-    expect(find.text('长按关尾门'), findsOneWidget);
-
-    // 收起模拟条，并验证长按铭牌可重新唤出
-    await t.tap(find.byKey(const ValueKey('showroom-door-debug-close')));
-    await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('showroom-door-debug')), findsNothing);
-
-    await t.longPress(find.byKey(const ValueKey('showroom-badge')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('showroom-door-debug')), findsOneWidget);
+    expect(find.byKey(const ValueKey('showroom-hold-trunk')), findsNothing);
+    expect(find.byKey(const ValueKey('showroom-to-cards')), findsNothing);
+    expect(find.byKey(const ValueKey('showroom-door-alert')), findsNothing);
   });
 
   testWidgets('live vehicle 5-door signals update showroom open/close states',
@@ -353,7 +344,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('showroom-door-debug')), findsNothing);
     expect(find.text('未关：左前门 · 右后门 · 尾门'), findsOneWidget);
-    expect(find.text('长按关尾门'), findsOneWidget);
 
     // 5 门全部打开
     g.stream.add({
@@ -390,7 +380,6 @@ void main() {
     });
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('showroom-door-alert')), findsNothing);
-    expect(find.text('长按开尾门'), findsOneWidget);
   });
 
   testWidgets('top-left HUD adapts between ICE single gauge and PHEV dual gauges',

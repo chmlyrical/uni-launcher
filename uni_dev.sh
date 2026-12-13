@@ -3,16 +3,53 @@ set -euo pipefail
 
 REPO_DIR="${0:A:h}"
 APP_DIR="$REPO_DIR/app"
-AVD_NAME="${UNI_AVD_NAME:-UNI_1080p}"
 PKG_NAME="xyz.i4o.uni.launcher"
 EMU_LOG="/tmp/uni-emulator.log"
 
-# 确保环境变量存在
+# 确保环境变量存在（兼容不同开发机的 SDK / 签名文件 / AVD 路径）
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
-export ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  else
+    export ANDROID_HOME="/opt/homebrew/share/android-commandlinetools"
+  fi
+fi
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export UNI_SIGNING_STORE="${UNI_SIGNING_STORE:-$HOME/.android/uni-emulator-only.keystore}"
+
+if [[ -z "${UNI_SIGNING_STORE:-}" ]]; then
+  if [[ -f "$HOME/.uni-launcher/uni-debug.keystore" ]]; then
+    export UNI_SIGNING_STORE="$HOME/.uni-launcher/uni-debug.keystore"
+  else
+    export UNI_SIGNING_STORE="$HOME/.android/uni-emulator-only.keystore"
+  fi
+fi
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+
+resolve_avd_name() {
+  if [[ -n "${UNI_AVD_NAME:-}" ]]; then
+    print -r -- "$UNI_AVD_NAME"
+    return 0
+  fi
+  if [[ -x "$ANDROID_HOME/emulator/emulator" ]]; then
+    local avds
+    avds="$("$ANDROID_HOME/emulator/emulator" -list-avds 2>/dev/null || true)"
+    for candidate in UNI_1080p uni-api28; do
+      if print -r -- "$avds" | grep -Fxq -- "$candidate"; then
+        print -r -- "$candidate"
+        return 0
+      fi
+    done
+    local first
+    first="$(print -r -- "$avds" | head -n 1)"
+    if [[ -n "$first" ]]; then
+      print -r -- "$first"
+      return 0
+    fi
+  fi
+  print -r -- "uni-api28"
+}
+AVD_NAME="$(resolve_avd_name)"
 
 get_running_emulator() {
   local serial name
@@ -62,7 +99,8 @@ cmd_start() {
     waited=$((waited + 2))
   done
 
-  echo "==> 模拟器已就绪 ($serial)，启动 Flutter 应用..."
+  echo "==> 模拟器已就绪 ($serial)，唤醒屏幕并启动 Flutter 应用..."
+  adb -s "$serial" shell "input keyevent KEYCODE_WAKEUP && wm dismiss-keyguard && svc power stayon true" >/dev/null 2>&1 || true
   echo "    提示：运行后按 r 热重载、R 热重启、q 退出应用（模拟器保持运行，需关闭请执行 stop）"
   cd "$APP_DIR"
   exec flutter run --android-skip-build-dependency-validation -d "$serial"
